@@ -1,0 +1,610 @@
+ 
+1.0 
+ФЕДЕРАЛЬНОЕ АГЕНТСТВО 
+ПО ТЕХНИЧЕСКОМУ РЕГУЛИРОВАНИЮ И МЕТРОЛОГИИ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Федеральная государственная информационная система Росстандарта 
+(модуль «Поверки» подсистемы «АРШИН») 
+ 
+ 
+ 
+ 
+ 
+ 
+РУКОВОДСТВО ПОЛЬЗОВАТЕЛЯ ВНЕШНЕГО ПУБЛИЧНОГО 
+ИНТЕРФЕЙСА ПЕРЕДАЧИ В ФЕДЕРАЛЬНЫЙ ИНФОРМАЦИОННЫЙ 
+ФОНД ПО ОБЕСПЕЧЕНИЮ ЕДИНСТВА ИЗМЕРЕНИЙ СВЕДЕНИЙ О 
+РЕЗУЛЬТАТАХ ПОВЕРКИ СРЕДСТВ ИЗМЕРЕНИЙ 
+ 
+ 
+
+2 
+ 
+СОДЕРЖАНИЕ 
+1 Введение ................................................................................................................... 3 
+1.1 Область применения .......................................................................................... 3 
+1.2 Уровень подготовки пользователя ................................................................... 3 
+2 Функции API ........................................................................................................... 4 
+3 Описание внешнего публичного интерфейса ................................................... 5 
+3.1 Типы данных обмена ......................................................................................... 6 
+3.2 Передача заявки на публикацию сведений о результатах поверки СИ ........ 9 
+3.3 Запрос статуса обработки заявки .................................................................... 13 
+3.4 Запрос статуса публикации сведений о поверке по внешнему 
+идентификатору ...................................................................................................... 15 
+3.5 Получение протокола обработки заявки ....................................................... 16 
+4 Рекомендации по использованию ..................................................................... 19 
+  
+
+3 
+ 
+1 ВВЕДЕНИЕ 
+1.1 Область применения 
+Внешний публичный интерфейс (далее – API) передачи в Федеральный 
+информационный фонд по обеспечению единства измерений (далее – ФИФ 
+ОЕИ) сведений о результатах поверки средств измерений  (далее – СИ) 
+предназначен для интеграции информационных систем организаций -
+поверителей с модулем «Поверки» подсистемы «АРШИН» ФГИС Росстандарта 
+с целью  предоставления в автоматическом режиме сведений  о результатах 
+поверки СИ. 
+ 
+1.2 Уровень подготовки пользователя 
+Данное руководство рассчитано на продвинутых пользователей: 
+разработчиков программного обеспечения, инженеров  по качеству, 
+тестированию.  
+API обеспечивает возможность передачи/получения данных по запросу.  
+Данная возможность обеспечивается путем предоставления доступа к  
+интерфейсам с использованием протокола HTTP 1.1. 
+  
+
+4 
+ 
+2 ФУНКЦИИ API 
+API реализует следующие основные функции:  
+− Передача заявки на публикацию сведений о результатах поверки СИ;  
+− Получение статуса обработки заявки; 
+− Получение статуса публикации сведений о результатах поверки СИ по 
+внешнему идентификатору; 
+− Получение протокола обработки заявки.  
+
+5 
+ 
+3 ОПИСАНИЕ ВНЕШНЕГО ПУБЛИЧНОГО ИНТЕРФЕЙСА 
+API предназначен для обеспечения взаимодействия внешних 
+информационных систем (далее – ИС) с Модулем «Поверки» (далее – Сервисом) 
+в части загрузки сведений о результатах поверки СИ. Взаимодействие ИС с 
+Сервисом осуществляется по клиент -серверной технологии, где ИС является 
+клиентом. 
+Авторизованный пользователь Личного кабинета  предварительно 
+получает специальный секретный ключ (далее – Токен) для взаимодействия ИС 
+с Сервисом.  Сгенерировать токен можно на странице администрирования 
+токенов, обязательно указав назначение токена. 
+ 
+ 
+Созданный токен необходимо скопировать, после сохранения это сделать 
+будет невозможно.  
+Взаимодействия ИС с Сервисом производятся в соответствии с подходом 
+REST, использу я протокол HTTPS, при этом производится обязательная 
+аутентификация всех обращений к Сервису при помощи Токена.  
+Допустимые форматы входящих и исходящих данных соответствуют 
+декларациям, передаваемым в стандартных заголовках пакетов HTTP. 
+REST методы Сервиса размещаются по базовому адресу ({baseUrl}): 
+Тестовая среда: {baseUrl} = https://fgis.gost.ru/fundmetrologytest/cm/api/ 
+Продуктивная среда: {baseUrl} = https://fgis.gost.ru/fundmetrology/cm/api/ 
+
+
+6 
+ 
+Схема взаимодействия показана ниже. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Описания форматов представлены в настоящем разделе далее. 
+ 
+3.1 Типы данных обмена 
+Ниже приведено описание типов данных обмена. По умолчанию, если явно 
+не указано иное, объекты указанных типов данных возвращаются в формате 
+JSON. 
+
+
+7 
+ 
+ApplicationStatus – объект, который возвращается ИС в ответ на POST-
+запрос о передаче заявки на публикацию сведений о результатах поверки СИ: 
+Поле Тип Описание 
+id Number Идентификатор заявки 
+status ApplicationStatusEnum Текущий статус обработки заявки 
+verifications UUID[] Перечисление поверок заявки 
+created DateTimeISO Дата-время создания заявки 
+changed DateTimeISO Дата-время изменения заявки 
+regNum String 
+ 
+Регистрационный номер заявки 
+regDate DateISO Дата регистрации заявки 
+ 
+ApplicationStatusEnum – перечисление, входящее в состав объекта 
+ApplicationStatus: 
+Значение Описание 
+CREATED Создана 
+REGISTERED Зарегистрирована 
+PROCESSED Обработана 
+ERROR Ошибка 
+SENDING Отправка на обработку 
+ 
+VerificationStatus – объект, который возвращается ИС в ответ на GET-
+запрос о статусе публикации сведений о поверке по внешнему идентификатору: 
+Поле Тип Описание 
+externalUID UUID Внешний идентификатор сведений 
+
+8 
+ 
+Поле Тип Описание 
+globalId String Идентификатор публикации 
+status VerificationStatusEnum Текущий статус сведений о 
+поверке 
+applicationId Number Идентификатор заявки, 
+включающей публикацию 
+сведений о поверке 
+ 
+VerificationStatusEnum – перечисление, входящее в состав объекта 
+VerificationStatus: 
+Значение Описание 
+CREATED Создана 
+PREPARED Подготовлена к публикации 
+SENT Отправка на публикацию 
+PUBLISHED Опубликована 
+ERROR Ошибка 
+MODIFIED Изменена 
+CANCELLED Аннулирована 
+ARCHIVE В архиве 
+ 
+Примитивные типы данных: 
+Название типа Описание Пример значения 
+Number Число 123456 
+String Строка "Это строка" 
+UUID UUID "63630ec5-45fb-4d56-a86b-7b5439536537" 
+DateTimeISO Дата-время "2022-08-15T11:04:12+03:00" 
+
+9 
+ 
+Название типа Описание Пример значения 
+DateISO Дата "2022-08-15" 
+Attachment Документ Документ в своем исходном формате 
+ 
+Error – объект, который возвращается внешней информационной системе 
+в ответ на любой из запросов, при возникновении ошибок при обработке запроса: 
+Поле Тип Описание 
+code String Код логической ошибки 
+message String Пояснение ошибки 
+ 
+3.2 Передача заявки на публикацию сведений о результатах поверки СИ 
+Запрос 
+HTTP-метод POST 
+URL /applications 
+ 
+Ключевые заголовки 
+Заголовок Значение Описание 
+Authorization Bearer {token} Токен авторизации 
+Content-Type application/xml Формат содержания — XML 
+ 
+Тело запроса 
+ В теле запроса необходимо передавать заявку в формате XML, где каждой 
+записи о поверке СИ в атрибуте @externalUID ИС должен быть сформирован и 
+сопоставлен уникальный идентификатор UUID (ГОСТ Р ИСО/МЭК 9834 -8) 
+
+10 
+ 
+записи, в соответствии с XSD-схемой за явки и XSD-схемой сведений , 
+расположенные в разделе «Справочная информация»:  
+https://fgis.gost.ru/fundmetrologytest/cm/docs . 
+Заявка должна содержать блок с уси ленной квалифицированной 
+электронной цифровой подписью аккредитованного на выполнение поверки СИ 
+лица в соответствии со спецификацией XmlDSig. Объем тела запроса не должен 
+превышать 5 МиБ. 
+Ответ 
+HTTP Status code Тело ответа Описание 
+200 OK ApplicationStatus Заявка принята в обработку 
+400 Bad request Error Некорректные данные 
+401 Unauthorized Error Ошибка авторизации 
+ 
+Ключевые заголовки 
+Заголовок Значение Описание 
+Content-Type application/json Формат содержания — JSON 
+ 
+Тело ответа 
+Объект ApplicationStatus или Error. 
+ 
+Пример запроса:  
+POST {baseUrl}/applications 
+Authorization: Bearer 45640404-197d-11ed-861d-0242ac120002 
+Content-Type: application/xml; charset=UTF-8 
+<?xml version="1.0" encoding="UTF-8"?><app:application xmlns:app="urn://fgis-
+arshin.gost.ru/module-verifications/app/2020-06-19" xmlns:gost="urn://fgis-
+arshin.gost.ru/module-verifications/import/2020-06-19"> 
+
+11 
+ 
+ <app:record app:externalUID="7087a390-8377-4b80-a7f1-1306760b7895"> 
+  <app:append> 
+   <app:rec> 
+    <gost:miInfo> 
+     <gost:singleMI> 
+      <gost:mitypeNumber>46421-
+11</gost:mitypeNumber> 
+     
+ <gost:manufactureNum>123</gost:manufactureNum> 
+      <gost:modification>THERMOVAC TTR 91 
+</gost:modification> 
+     </gost:singleMI> 
+    </gost:miInfo> 
+    <gost:signCipher>ЭЭЭ</gost:signCipher> 
+    <gost:miOwner>Предварительные испытания 
+В1</gost:miOwner> 
+    <gost:vrfDate>2020-09-25+03:00</gost:vrfDate> 
+    <gost:validDate>2021-09-24+03:00</gost:validDate> 
+    <gost:type>1</gost:type> 
+    <gost:calibration>false</gost:calibration> 
+    <gost:applicable> 
+     <gost:signPass>false</gost:signPass> 
+     <gost:signMi>false</gost:signMi> 
+    </gost:applicable> 
+    <gost:docTitle> 
+     Тестовые данные 
+    </gost:docTitle> 
+    <gost:means> 
+     <gost:reagent> 
+      <gost:number>РКТ.25</gost:number> 
+     </gost:reagent> 
+    </gost:means> 
+    <gost:conditions> 
+     <gost:temperature>20</gost:temperature> 
+     <gost:pressure>100,5 кПа</gost:pressure> 
+     <gost:hymidity>79 %</gost:hymidity> 
+    </gost:conditions> 
+   </app:rec> 
+  </app:append> 
+ </app:record> 
+<ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#"> 
+<ds:SignedInfo> 
+<ds:CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-
+20010315"/> 
+<ds:SignatureMethod 
+Algorithm="urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34102012-
+gostr34112012-256"/> 
+<ds:Reference URI=""> 
+<ds:Transforms> 
+<ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-
+signature"/> 
+<ds:Transform Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-
+20010315#WithComments"/> 
+</ds:Transforms> 
+<ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#gostr3411"/> 
+<ds:DigestValue>FSlXBHUC2VcNNW2vtdhlyiRbe1SrEpCewzGaNG6uCuE=</ds:DigestValue> 
+</ds:Reference> 
+</ds:SignedInfo> 
+<ds:SignatureValue> 
+i8WUghz7xuwdFmBfpXgay8ht+ibY/xjk2Fiqznqx6FSeaJ13ufLutEC7P0qNx9iPq7YnQMSsoL+t 
+vo1RdWYzUw== 
+</ds:SignatureValue> 
+<ds:KeyInfo> 
+<ds:X509Data> 
+
+12 
+ 
+<ds:X509Certificate> 
+MIIJkzCCCUCgAwIBAgIQf86D8KVX1QO4hnwCRokaeDAKBggqhQMHAQEDAjCCAVcxIDAeBgkqhkiG 
+9w0BCQEWEXVjX2ZrQHJvc2them5hLnJ1MRgwFgYDVQQIDA83NyDQnNC+0YHQutCy0LAxFTATBgUq 
+hQNkBBIKNzcxMDU2ODc2MDEYMBYGBSqFA2QBEg0xMDQ3Nzk3MDE5ODMwMWAwXgYDVQQJDFfQkdC+ 
+0LvRjNGI0L7QuSDQl9C70LDRgtC+0YPRgdGC0LjQvdGB0LrQuNC5INC/0LXRgNC10YPQu9C+0Los 
+INC0LiA2LCDRgdGC0YDQvtC10L3QuNC1IDExGTAXBgNVBAcMENCzLiDQnNC+0YHQutCy0LAxCzAJ 
+BgNVBAYTAlJVMS4wLAYDVQQKDCXQmtCw0LfQvdCw0YfQtdC50YHRgtCy0L4g0KDQvtGB0YHQuNC4 
+MS4wLAYDVQQDDCXQmtCw0LfQvdCw0YfQtdC50YHRgtCy0L4g0KDQvtGB0YHQuNC4MB4XDTIyMDky 
+NjExNDQwMFoXDTIzMTIyMDExNDQwMFowggIfMQswCQYDVQQGEwJSVTEZMBcGA1UECAwQ0LMuINCc 
+0L7RgdC60LLQsDF5MHcGA1UECQxw0LMuINCc0L7RgdC60LLQsCwg0J/RgNC10YHQvdC10L3RgdC6 
+0LDRjyDQndCw0LHQtdGA0LXQttC90LDRjywg0LTQvtC8IDEwLCDRgdGC0YDQvtC10L3QuNC1IDIg 
+KElRLdC60LLQsNGA0YLQsNC7KTEVMBMGA1UEBwwM0JzQvtGB0LrQstCwMYGEMIGBBgNVBAoMetCk 
+0JXQlNCV0KDQkNCb0KzQndCe0JUg0JDQk9CV0J3QotCh0KLQktCeINCf0J4g0KLQldCl0J3QmNCn 
+0JXQodCa0J7QnNCjINCg0JXQk9Cj0JvQmNCg0J7QktCQ0J3QmNCuINCYINCc0JXQotCg0J7Qm9Ce 
+0JPQmNCYMRgwFgYFKoUDZAESDTEwNDc3MDYwMzQyMzIxFTATBgUqhQNkBBIKNzcwNjQwNjI5MTEk 
+MCIGCSqGSIb3DQEJARYVcnNoZWxrYW5vdkByc3QuZ292LnJ1MYGEMIGBBgNVBAMMetCk0JXQlNCV 
+0KDQkNCb0KzQndCe0JUg0JDQk9CV0J3QotCh0KLQktCeINCf0J4g0KLQldCl0J3QmNCn0JXQodCa 
+0J7QnNCjINCg0JXQk9Cj0JvQmNCg0J7QktCQ0J3QmNCuINCYINCc0JXQotCg0J7Qm9Ce0JPQmNCY 
+MGYwHwYIKoUDBwEBAQEwEwYHKoUDAgIkAAYIKoUDBwEBAgIDQwAEQF9f6UhpCGCbrxHmR+otb8yj 
+Sc5HQDPsJktQM48QO+ib2TrYMrP/sX17evQy9QlnPSYLXHlZAVOSlkOLv/6Wl/SjggUTMIIFDzAO 
+BgNVHQ8BAf8EBAMCA/gwHgYDVR0RBBcwFaATBgNVBAygDBMKMDkxMjE2NDcxNDCBgwYDVR0lBHww 
+egYIKwYBBQUHAwEGCCsGAQUFBwMCBggrBgEFBQcDAwYIKwYBBQUHAwQGCCsGAQUFBwMIBggrBgEF 
+BQcDCQYIKoUDAgEGCAUGDCqFAwM9ntc2AQYDAgYIKoUDA4F7AQEGByqFAwOBewMGCCqFAwOBewUB 
+BgcqhQMDgXsGMBMGA1UdIAQMMAowCAYGKoUDZHEBMAwGBSqFA2RyBAMCAQAwLAYFKoUDZG8EIwwh 
+0JrRgNC40L/RgtC+0J/RgNC+IENTUCAoNC4wLjk5NDQpMIIBiQYFKoUDZHAEggF+MIIBegyBh9Cf 
+0YDQvtCz0YDQsNC80LzQvdC+LdCw0L/Qv9Cw0YDQsNGC0L3Ri9C5INC60L7QvNC/0LvQtdC60YEg 
+VmlQTmV0IFBLSSBTZXJ2aWNlICjQvdCwINCw0L/Qv9Cw0YDQsNGC0L3QvtC5INC/0LvQsNGC0YTQ 
+vtGA0LzQtSBIU00gMjAwMFEyKQxo0J/RgNC+0LPRgNCw0LzQvNC90L4t0LDQv9C/0LDRgNCw0YLQ 
+vdGL0Lkg0LrQvtC80L/Qu9C10LrRgSDCq9Cu0L3QuNGB0LXRgNGCLdCT0J7QodCiwrsuINCS0LXR 
+gNGB0LjRjyA0LjAMTtCh0LXRgNGC0LjRhNC40LrQsNGCINGB0L7QvtGC0LLQtdGC0YHRgtCy0LjR 
+jyDihJbQodCkLzEyNC0zNzQzINC+0YIgMDQuMDkuMjAxOQw00JfQsNC60LvRjtGH0LXQvdC40LUg 
+4oSWIDE0OS83LzYvNDUyINC+0YIgMzAuMTIuMjAyMTBmBgNVHR8EXzBdMC6gLKAqhihodHRwOi8v 
+Y3JsLnJvc2them5hLnJ1L2NybC91Y2ZrXzIwMjIuY3JsMCugKaAnhiVodHRwOi8vY3JsLmZrLmxv 
+Y2FsL2NybC91Y2ZrXzIwMjIuY3JsMHcGCCsGAQUFBwEBBGswaTA0BggrBgEFBQcwAoYoaHR0cDov 
+L2NybC5yb3NrYXpuYS5ydS9jcmwvdWNma18yMDIyLmNydDAxBggrBgEFBQcwAoYlaHR0cDovL2Ny 
+bC5may5sb2NhbC9jcmwvdWNma18yMDIyLmNydDAdBgNVHQ4EFgQUR0rrD158AdZaczGBgIjdlotP 
+mQAwggF3BgNVHSMEggFuMIIBaoAUHYAm0oli5wSBjx5K6KtyknYt3T2hggFDpIIBPzCCATsxITAf 
+BgkqhkiG9w0BCQEWEmRpdEBkaWdpdGFsLmdvdi5ydTELMAkGA1UEBhMCUlUxGDAWBgNVBAgMDzc3 
+INCc0L7RgdC60LLQsDEZMBcGA1UEBwwQ0LMuINCc0L7RgdC60LLQsDFTMFEGA1UECQxK0J/RgNC1 
+0YHQvdC10L3RgdC60LDRjyDQvdCw0LHQtdGA0LXQttC90LDRjywg0LTQvtC8IDEwLCDRgdGC0YDQ 
+vtC10L3QuNC1IDIxJjAkBgNVBAoMHdCc0LjQvdGG0LjRhNGA0Ysg0KDQvtGB0YHQuNC4MRgwFgYF 
+KoUDZAESDTEwNDc3MDIwMjY3MDExFTATBgUqhQNkBBIKNzcxMDQ3NDM3NTEmMCQGA1UEAwwd0JzQ 
+uNC90YbQuNGE0YDRiyDQoNC+0YHRgdC40LiCCwDP6P9hAAAAAAX2MAoGCCqFAwcBAQMCA0EAXH9+ 
+FQ6WIvEcBuSCvWVmuNjXq15wuTRjKR/yOvK21pfilM6p9Chi801jrKT/4hLJTMpc6t+BzZdNJEs4 
+Hep3xg== 
+</ds:X509Certificate> 
+</ds:X509Data> 
+</ds:KeyInfo> 
+</ds:Signature></app:application> 
+ 
+Пример ответа (status 200): 
+HEADERS: 
+Content-Type: application/json; charset=UTF-8 
+BODY: 
+{ 
+
+13 
+ 
+    "id": 30335, 
+    "status": "REGISTERED", 
+    "verifications": [ 
+        "7087a390-8377-4b80-a7f1-1306760b7895" 
+    ], 
+    "created": "2022-11-22T16:53:24.626", 
+    "changed": "2022-11-22T16:53:24.626", 
+    "regNum": "4721/173-22/6801", 
+    "regDate": "2022-11-22" 
+} 
+ 
+Пример ответа (status 4хх): 
+HEADERS: 
+Content-Type: application/json; charset=UTF-8 
+BODY: 
+{ 
+    "code": 404, 
+    "message": "Cведения о поверке не найдены" 
+} 
+ 
+3.3 Запрос статуса обработки заявки  
+Запрос 
+HTTP-метод GET 
+URL /applications/{id}/status 
+Параметры {id} – идентификатор заявки, ранее присвоенный 
+Сервисом 
+ 
+Ключевые заголовки 
+Заголовок Значение Описание 
+Authorization Bearer {token} Токен авторизации 
+ 
+
+14 
+ 
+Тело запроса: Отсутствует 
+Ответ 
+HTTP Status code Тело ответа Описание 
+200 OK ApplicationStatus Заявка найдена 
+401 Unauthorized Error Ошибка авторизации 
+404 Not found Error Заявка с указанным id не найдена 
+ 
+Ключевые заголовки 
+Заголовок Значение Описание 
+Content-Type application/json Формат содержания — JSON 
+ 
+Тело ответа 
+Объект ApplicationStatus или Error. 
+ 
+Пример запроса:  
+GET {baseUrl}/applications/12345678/status 
+Authorization: Bearer 45640404-197d-11ed-861d-0242ac120002 
+Пример ответа (status 200): 
+HEADERS: 
+Content-Type: application/json; charset=UTF-8 
+BODY: 
+{ 
+    "id": 30335, 
+    "status": "PROCESSED", 
+    "verifications": [ 
+        "7087a390-8377-4b80-a7f1-1306760b7895" 
+    ], 
+    "created": "2022-11-22T16:53:24.626", 
+    "changed": "2022-11-22T16:53:24.626", 
+    "regNum": "4721/173-22/6801", 
+    "regDate": "2022-11-22" 
+
+15 
+ 
+} 
+ 
+3.4 Запрос статуса публикации сведений о поверке по внешнему 
+идентификатору 
+Запрос 
+HTTP-метод GET 
+URL /verifications/{externalUID}/status 
+Параметры {externalUID} – идентификатор сведений, указанный 
+внешней ИС в сведениях о поверке на этапе подачи заявки 
+ 
+Ключевые заголовки 
+Заголовок Значение Описание 
+Authorization Bearer {token} Токен авторизации 
+ 
+Тело запроса: Отсутствует 
+Ответ 
+HTTP Status code Тело ответа Описание 
+200 OK VerificationStatus Сведения о поверке найдены 
+401 Unauthorized Error Ошибка авторизации 
+404 Not found Error Сведения о поверке не найдены 
+ 
+Ключевые заголовки 
+Заголовок Значение Описание 
+Content-Type application/json Формат содержания — JSON 
+
+16 
+ 
+ 
+Тело ответа 
+Объект VerificationStatus или Error. 
+ 
+Пример запроса:  
+GET {baseUrl}/verifications/9f591da3-46c8-430e-8bf9-d21fb292cb36/status 
+Authorization: Bearer 45640404-197d-11ed-861d-0242ac120002 
+ 
+Пример ответа (status 200): 
+HEADERS: 
+Content-Type: application/json; charset=UTF-8 
+BODY: 
+{ 
+    "externalUUID": "7087a390-8377-4b80-a7f1-1306760b7895", 
+    "globalId": 4129414, 
+    "status": "PUBLISHED", 
+    "applicationId": 30335 
+} 
+ 
+3.5 Получение протокола обработки заявки 
+ИС имеет возможность получить из Сервиса протокол обработки ранее 
+поданной заявки в исходном формате. 
+Запрос 
+HTTP-метод GET 
+URL /applications/{id}/protocol 
+Параметры {id} – идентификатор заявки, ранее присвоенный Сервисом 
+ 
+
+17 
+ 
+Ключевые заголовки 
+Заголовок Значение Описание 
+Authorization Bearer {token} Токен авторизации 
+Тело запроса: Отсутствует 
+Ответ 
+HTTP Status code Тело ответа Описание 
+200 OK Attachment Сведения о заявке и протоколе 
+найдены 
+401 Unauthorized Error Ошибка авторизации 
+404 Not found Error Сведения о заявке и/или протоколе 
+не найдены 
+ 
+Ключевые заголовки 
+Заголовок Значение Описание 
+Content-Type application/xml Формат содержания — XML 
+Content-
+Disposition 
+attachment; 
+filename="{filename}" 
+Сведения об исходном именовании 
+документа 
+Content-Length {length} Размер документа в байтах 
+ 
+Тело ответа: Документ в исходном виде. 
+ 
+Пример запроса:  
+GET {baseUrl}/applications/12345/protocol 
+Authorization: Bearer 45640404-197d-11ed-861d-0242ac120002 
+ 
+
+18 
+ 
+Пример ответа (status 200): 
+HEADERS: 
+ Content-Type: application/xml 
+ Content-Length: 506 
+ Content-Disposition: attachment; filename="protocol_7291665.xml" 
+BODY: 
+<?xml version="1.0" encoding="UTF-8" ?> 
+<gost:protocol xmlns:gost="urn://fgis-arshin.gost.ru/module-
+verifications/protocol/2020-06-19"> 
+ <gost:startProcessing>2022-11-22T13:53:25+03:00</gost:startProcessing> 
+ <gost:finishProcessing>2022-11-22T13:53:27+03:00</gost:finishProcessing> 
+ <gost:appProcessed> 
+  <gost:record gost:corrID="7087a390-8377-4b80-a7f1-1306760b7895"> 
+   <gost:success> 
+    <gost:globalID>4129414</gost:globalID> 
+    <gost:certNum>С-ЭЭЭ/25-09-2020/4129414</gost:certNum> 
+   </gost:success> 
+  </gost:record> 
+ </gost:appProcessed> 
+</gost:protocol> 
+ 
+ 
+ 
+  
+
+19 
+ 
+4 РЕКОМЕНДАЦИИ ПО ИСПОЛЬЗОВАНИЮ 
+1. Отозванный токен авторизации использовать повторно будет 
+невозможно. 
+2. Если сведения о результатах поверки, направленные посредством API, 
+получили статус «Ошибка публикации», то Вы можете скорректировать 
+сведения и подать заявку заново напрямую в Личном кабинете модуля 
+«Поверки». 
+ 
+  
+
+20 
+ 
+ПЕРЕЧЕНЬ ТЕРМИНОВ И СОКРАЩЕНИЙ 
+Термин /  
+Сокращение Расшифровка 
+ИС Внешняя информационная система 
+Сервис Модуль «Поверки» в части реализации необходимых 
+функций, предоставляемых API 
+СИ Средства измерений 
+ТЗ Приложение № 1 (Техническое задание на оказание 
+услуг по эксплуатации и развитию первой и второй 
+очередей ФГИС Росстандарта) к Государственному 
+контракту № 140-56/2021 от 31 августа 2021 года 
+Токен Секретный ключ для аутентификации обращений ИС 
+посредством API 
+ФГИС Росстандарта Федеральная государственная информационная система 
+Росстандарта 
+ФИФ ОЕИ Федеральный информационный фонд по обеспечению 
+единства измерений 
+API (Application Programming Interface) – описание способов 
+(набор классов, процедур, функций, структур или 
+констант), которыми одна компьютерная программа 
+может взаимодействовать с другой программой 
+HTTPS (HyperText Transfer Protocol Secure) - расширенный 
+протокол для поддержки шифрования в целях 
+повышения безопасности 
+UTF-8 Кодировка символов переменной ширины, 
+используемая для электронной связи 
+XML (Extensible Markup Language) - язык разметки и формат 
+файлов для хранения, передачи и восстановления 
+произвольных данных 
+XSD (XML Schema definition) - язык описания структуры 
+XML-документа 
+ 
