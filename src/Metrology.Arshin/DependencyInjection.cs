@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 
 namespace Metrology.Arshin;
@@ -26,9 +27,18 @@ public static class DependencyInjection
                 var options = serviceProvider.GetRequiredService<IOptions<ArshinOptions>>().Value;
 
                 httpClient.BaseAddress = new Uri(options.BaseUrl, UriKind.Absolute);
-                httpClient.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+                httpClient.Timeout = Timeout.InfiniteTimeSpan;
             })
-            .AddStandardResilienceHandler();
+            .AddStandardResilienceHandler()
+            .Configure((resilienceOptions, serviceProvider) =>
+            {
+                var options = serviceProvider.GetRequiredService<IOptions<ArshinOptions>>().Value;
+                var timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+
+                resilienceOptions.AttemptTimeout.Timeout = timeout;
+                resilienceOptions.TotalRequestTimeout.Timeout = timeout + TimeSpan.FromSeconds(5);
+                resilienceOptions.CircuitBreaker.SamplingDuration = timeout + timeout;
+            });
 
         return services;
     }
