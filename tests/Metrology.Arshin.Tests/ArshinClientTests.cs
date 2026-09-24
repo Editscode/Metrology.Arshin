@@ -9,6 +9,70 @@ namespace Metrology.Arshin.Tests;
 
 public sealed class ArshinClientTests
 {
+    [Theory]
+    [InlineData("{\"applicable\":null,\"inapplicable\":{}}", false)]
+    [InlineData("{\"applicable\":{},\"inapplicable\":null}", true)]
+    [InlineData("{\"applicable\":null,\"inapplicable\":null}", null)]
+    [InlineData("{}", null)]
+    public async Task GetVerificationAsync_NullResultObjectDoesNotImplyApplicability(string vriInfo, bool? expected)
+    {
+        var response = "{\"result\":{\"vriInfo\":" + vriInfo + "}}";
+        var client = CreateClient(new StubHttpMessageHandler(_ => CreateJsonResponse(response)));
+        var verification = await client.GetVerificationAsync("1-10001", CancellationToken.None);
+        Assert.NotNull(verification);
+        Assert.Equal(expected, verification.Applicability);
+    }
+
+    [Fact]
+    public async Task SearchVerificationsAsync_UsesHistoryRangeAndOffset_AndReturnsAllItems()
+    {
+        const string json = """
+            {"result":{"count":12,"items":[
+                {"vri_id":"1-10001","mi_number":"SERIAL"},
+                {"vri_id":"1-10002","mi_number":"SERIAL"}
+            ]}}
+            """;
+        var handler = new StubHttpMessageHandler(_ => CreateJsonResponse(json));
+        var page = await CreateClient(handler).SearchVerificationsAsync(
+            new ArshinVerificationSearchRequest(null, "SERIAL", null, "TYPE",
+                VerificationDateFrom: new DateOnly(2000, 1, 1), VerificationDateTo: new DateOnly(2026, 9, 22)),
+            10, false, CancellationToken.None);
+        Assert.Equal(2, page.Items.Count);
+        Assert.Null(page.NextStart);
+        var query = Uri.UnescapeDataString(Assert.Single(handler.RequestUris).Query);
+        Assert.Contains("start=10", query);
+        Assert.Contains("verification_date_start=2000-01-01", query);
+        Assert.Contains("verification_date_end=2026-09-22", query);
+    }
+
+    [Fact]
+    public async Task SearchVerificationsAsync_LoadsDetails_WithoutLosingEquipmentIdentity()
+    {
+        var handler = new StubHttpMessageHandler(request => CreateJsonResponse(
+            request.RequestUri!.AbsolutePath.EndsWith("/vri")
+                ? """{"result":{"count":2,"items":[{"vri_id":"1-10001","mi_number":"SERIAL","mit_number":"TYPE","applicability":true}]}}"""
+                : """{"result":{"vriInfo":{"applicable":{},"vrfDate":"2026-03-30"},"publication":{"status":"Аннулировано"}}}"""));
+        var page = await CreateClient(handler).SearchVerificationsAsync(
+            new ArshinVerificationSearchRequest(null, "SERIAL", null), 0, true, CancellationToken.None);
+        var item = Assert.Single(page.Items);
+        Assert.Equal(1, page.NextStart);
+        Assert.Equal("SERIAL", item.SerialNumber);
+        Assert.Equal("TYPE", item.MitNumber);
+        Assert.True(item.Applicability);
+        Assert.Equal("Аннулировано", item.PublicationStatus);
+        Assert.Equal(2, handler.RequestUris.Count);
+    }
+
+    [Theory]
+    [InlineData("{\"result\":{\"count\":1,\"items\":[]}}")]
+    [InlineData("{\"error\":\"unavailable\"}")]
+    public async Task SearchVerificationsAsync_DoesNotTreatMalformedPageAsNoResults(string json)
+    {
+        var client = CreateClient(new StubHttpMessageHandler(_ => CreateJsonResponse(json)));
+        await Assert.ThrowsAsync<InvalidDataException>(() => client.SearchVerificationsAsync(
+            new ArshinVerificationSearchRequest(null, "SERIAL", null), 0, false, CancellationToken.None));
+    }
+
     [Fact]
     public async Task FindVerificationAsync_UsesDocumentedEapiVriQueryAndParsesListItem()
     {

@@ -6,4 +6,6 @@ public sealed record ArshinVerificationSearchRequest(
     DateTimeOffset? VerificationDate,
     string? MitNumber = null,
     string? MitNotation = null,
-    string? OrganizationTitle = null);
+    string? OrganizationTitle = null,
+    DateOnly? VerificationDateFrom = null,
+    DateOnly? VerificationDateTo = null);

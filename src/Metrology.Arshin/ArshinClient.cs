@@ -38,6 +38,56 @@ public sealed class ArshinClient : IArshinClient
         _logger = logger;
     }
 
+    public async Task<ArshinVerificationPage> SearchVerificationsAsync(
+        ArshinVerificationSearchRequest request,
+        int start,
+        bool loadDetails,
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        if (start > 99999)
+        {
+            throw new ArgumentOutOfRangeException(nameof(start), "Arshin supports offsets up to 99999. Narrow the date range.");
+        }
+
+        var response = await SendGetAsync(BuildSearchRequest(_options.Value, request, start), request, cancellationToken);
+        var root = ReadJsonRoot(response);
+        if (root is null
+            || !TryGetProperty(root, "result", out var result)
+            || !TryGetProperty(result, "items", out var items)
+            || items is not JArray array
+            || !TryGetProperty(result, "count", out var countToken)
+            || countToken.Type != JTokenType.Integer)
+        {
+            throw new InvalidDataException("Arshin returned an invalid search page.");
+        }
+
+        var count = countToken.Value<int>();
+        if (count < 0 || (array.Count == 0 && start < count))
+        {
+            throw new InvalidDataException("Arshin returned an incomplete search page.");
+        }
+
+        var verifications = new List<ArshinVerificationDto>();
+        foreach (var item in array)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var verification = ReadListItem(item)
+                ?? throw new InvalidDataException("Arshin returned an invalid verification.");
+            if (loadDetails && !string.IsNullOrWhiteSpace(verification.ArshinId))
+            {
+                var details = await GetVerificationAsync(verification.ArshinId, cancellationToken)
+                    ?? throw new InvalidDataException($"Arshin details are unavailable for {verification.ArshinId}.");
+                verification = Merge(verification, details);
+            }
+
+            verifications.Add(verification);
+        }
+
+        var next = checked(start + array.Count);
+        return new ArshinVerificationPage(verifications, next < count ? next : null);
+    }
+
     public async Task<ArshinVerificationDto?> FindVerificationAsync(
         ArshinVerificationSearchRequest request,
         CancellationToken cancellationToken)
@@ -120,6 +170,8 @@ public sealed class ArshinClient : IArshinClient
             request,
             cancellationToken);
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return response;
@@ -172,7 +224,8 @@ public sealed class ArshinClient : IArshinClient
 
     private static RestRequest BuildSearchRequest(
         ArshinOptions options,
-        ArshinVerificationSearchRequest searchRequest)
+        ArshinVerificationSearchRequest searchRequest,
+        int start = 0)
     {
         if (string.IsNullOrWhiteSpace(searchRequest.SerialNumber)
             && string.IsNullOrWhiteSpace(searchRequest.CertificateNumber))
@@ -189,7 +242,16 @@ public sealed class ArshinClient : IArshinClient
         request.AddQueryParameter(
             "rows",
             options.Rows.ToString(CultureInfo.InvariantCulture));
-        request.AddQueryParameter("start", "0");
+        request.AddQueryParameter("start", start.ToString(CultureInfo.InvariantCulture));
+
+        if (searchRequest.VerificationDateFrom is { } from)
+        {
+            request.AddQueryParameter("verification_date_start", from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
+        if (searchRequest.VerificationDateTo is { } to)
+        {
+            request.AddQueryParameter("verification_date_end", to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
 
         AddIfNotBlank(request, "mi_number", searchRequest.SerialNumber);
         AddIfNotBlank(request, "result_docnum", searchRequest.CertificateNumber);
@@ -281,14 +343,18 @@ public sealed class ArshinClient : IArshinClient
         string? certificateNumber = null;
         string? stickerNumber = null;
 
-        if (TryGetProperty(vriInfo, "applicable", out var applicable))
+        var isApplicable = TryGetProperty(vriInfo, "applicable", out var applicable)
+            && applicable is JObject;
+        if (isApplicable)
         {
-            certificateNumber = GetString(applicable, "certNum");
-            stickerNumber = GetString(applicable, "stickerNum");
+            certificateNumber = GetString(applicable!, "certNum");
+            stickerNumber = GetString(applicable!, "stickerNum");
         }
 
-        var noticeNumber = TryGetProperty(vriInfo, "inapplicable", out var inapplicable)
-            ? GetString(inapplicable, "noticeNum")
+        var isInapplicable = TryGetProperty(vriInfo, "inapplicable", out var inapplicable)
+            && inapplicable is JObject;
+        var noticeNumber = isInapplicable
+            ? GetString(inapplicable!, "noticeNum")
             : null;
 
         var publicationStatus = TryGetProperty(result, "publication", out var publication)
@@ -301,8 +367,8 @@ public sealed class ArshinClient : IArshinClient
             CertificateNumber = certificateNumber ?? noticeNumber,
             VerificationDate = GetDate(vriInfo, "vrfDate"),
             ValidUntil = GetDate(vriInfo, "validDate"),
-            Applicability = certificateNumber is not null,
-            Result = certificateNumber is not null ? "Applicable" : "Inapplicable",
+            Applicability = isApplicable ? true : isInapplicable ? false : null,
+            Result = isApplicable ? "Applicable" : isInapplicable ? "Inapplicable" : null,
             Organization = GetString(vriInfo, "organization"),
             StickerNumber = stickerNumber,
             PublicationStatus = publicationStatus
